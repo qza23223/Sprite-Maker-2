@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pixel Studio Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        dark: {
+                            950: '#0b0b12', // Deepest background
+                            900: '#11111b', // Main background
+                            800: '#181825', // Panel background
+                            700: '#313244', // Border/Input
+                            600: '#45475a', // Hover
+                        },
+                        brand: {
+                            accent: '#cba6f7', // Purple accent
+                            glow: '#89b4fa',   // Blue active
+                            danger: '#f38ba8',
+                            magic: '#f5c2e7'   // Pink for AI
+                        }
+                    },
+                    fontFamily: {
+                        pixel: ['"Press Start 2P"', 'cursive'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                        sans: ['Inter', 'sans-serif']
+                    },
+                    boxShadow: {
+                        'glow': '0 0 10px rgba(137, 180, 250, 0.3)',
+                        'glow-active': '0 0 15px rgba(137, 180, 250, 0.5)',
+                        'magic': '0 0 15px rgba(245, 194, 231, 0.4)'
+                    },
+                    animation: {
+                        'pulse-fast': 'pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            overscroll-behavior: none;
+            touch-action: none;
+            background-color: #0b0b12;
+            color: #cdd6f4;
+        }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #11111b; }
+        ::-webkit-scrollbar-thumb { background: #313244; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #45475a; }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        canvas {
+            image-rendering: pixelated;
+        }
+
+        /* Improved Checkerboard */
+        .checkboard {
+            background-color: #181825;
+            background-image:
+                linear-gradient(45deg, #1e1e2e 25%, transparent 25%),
+                linear-gradient(-45deg, #1e1e2e 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #1e1e2e 75%),
+                linear-gradient(-45deg, transparent 75%, #1e1e2e 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+        }
+
+        /* Tool Buttons */
+        .tool-btn { 
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+        .tool-btn::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: #89b4fa;
+            transform: scaleX(0);
+            transition: transform 0.2s;
+        }
+        .tool-btn:hover {
+            background-color: #313244;
+            color: white;
+        }
+        .tool-btn.active {
+            background-color: #1e1e2e;
+            color: #89b4fa;
+            box-shadow: inset 0 0 15px rgba(137, 180, 250, 0.1);
+        }
+        .tool-btn.active::after {
+            transform: scaleX(1);
+        }
+        
+        /* Frame & Slider Styles */
+        .frame-thumb {
+            transition: all 0.2s ease;
+            border: 2px solid #313244;
+        }
+        .frame-thumb:hover {
+            border-color: #585b70;
+            transform: translateY(-2px);
+        }
+        .frame-thumb.active {
+            border-color: #89b4fa;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5), 0 0 0 1px #89b4fa;
+        }
+        
+        input[type=range] { -webkit-appearance: none; background: transparent; }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none; height: 12px; width: 12px; border-radius: 50%;
+            background: #89b4fa; margin-top: -4px; cursor: pointer;
+            box-shadow: 0 0 10px rgba(137, 180, 250, 0.5);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%; height: 4px; background: #313244; border-radius: 2px;
+        }
+        
+        /* Modal Animation */
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+        .modal-content { animation: fadeIn 0.2s ease-out; }
+    </style>
+</head>
+<body class="h-screen flex flex-col font-sans overflow-hidden bg-dark-950">
+
+    <!-- Top Navigation Bar -->
+    <header class="h-16 bg-dark-900/80 backdrop-blur-md border-b border-dark-700 flex items-center justify-between px-6 shrink-0 z-20 shadow-lg">
+        <div class="flex items-center gap-4">
+            <!-- Logo Area -->
+            <div class="flex items-center gap-3 select-none group cursor-pointer" onclick="document.getElementById('logo-upload').click()" title="Click to upload/change logo">
+                <img id="app-logo" src="image_44ac66.png" alt="Pixel Studio" class="w-10 h-10 rounded-lg shadow-glow object-cover bg-dark-800 border border-dark-700 hover:border-brand-glow transition-colors" onerror="this.onerror=null; this.src='data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHZpZXdCb3g9IjAgMCAxNiAxNiIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiBzaGFwZS1yZW5kZXJpbmc9ImNyaXNwRWRnZXMiPjxwYXRoIGZpbGw9IiM4OWI0ZmEiIGQ9Ik00IDJoOHYySDR6TTIgNGgxMnY4SDJ6TTQgMTRoMnYtMkg0ek0xMCAxNGgydi0yaC0yeiIgLz48cGF0aCBmaWxsPSIjMTExMTFiIiBkPSJNNSA2aDJ2Mkg1ek05IDZodjJIOXoiIC8+PC9zdmc+'">
+                <input type="file" id="logo-upload" accept="image/*" class="hidden" onchange="updateLogo(this)">
+                <div class="flex flex-col">
+                    <h1 class="font-pixel text-[10px] sm:text-xs text-brand-glow tracking-widest uppercase mb-1">Pixel</h1>
+                    <h1 class="font-bold text-white tracking-wide text-sm leading-none">STUDIO <span class="text-dark-600 text-xs font-normal">PRO</span></h1>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+            <!-- History Controls -->
+            <div class="hidden md:flex items-center bg-dark-800 rounded-lg border border-dark-700 p-1">
+                <button id="btn-undo" class="w-8 h-8 flex items-center justify-center rounded hover:bg-dark-700 text-gray-400 hover:text-white transition-colors disabled:opacity-30 disabled:cursor-not-allowed"><i class="fas fa-undo text-xs"></i></button>
+                <div class="w-px h-4 bg-dark-700 mx-1"></div>
+                <button id="btn-redo" class="w-8 h-8 flex items-center justify-center rounded hover:bg-dark-700 text-gray-400 hover:text-white transition-colors disabled:opacity-30 disabled:cursor-not-allowed"><i class="fas fa-redo text-xs"></i></button>
+            </div>
+
+            <div class="h-8 w-px bg-dark-700 mx-2 hidden sm:block"></div>
+
+            <!-- AI Button (New) -->
+            <button id="btn-open-ai" class="bg-brand-magic text-dark-950 px-4 py-2 rounded-lg text-xs font-bold transition-all shadow-magic hover:shadow-[0_0_20px_rgba(245,194,231,0.6)] flex items-center gap-2 hover:scale-105">
+                <i class="fas fa-magic"></i> <span class="hidden sm:inline">AI ASSIST</span>
+            </button>
+
+            <!-- Mode Toggles -->
+            <button id="btn-toggle-anim-mode" class="group relative bg-dark-800 hover:bg-dark-700 border border-dark-600 px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 overflow-hidden">
+                <div class="absolute inset-0 bg-brand-glow/10 translate-y-full group-hover:translate-y-0 transition-transform"></div>
+                <i class="fas fa-film text-brand-glow"></i> <span class="text-gray-300 group-hover:text-white relative z-10 hidden sm:inline">ANIMATION</span>
+            </button>
+            
+            <button id="btn-toggle-grid" class="group bg-dark-800 hover:bg-dark-700 border border-dark-600 px-3 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 text-brand-glow">
+                <i class="fas fa-border-all"></i>
+            </button>
+
+            <!-- Export -->
+            <div class="flex items-center gap-2">
+                <button id="btn-download" class="bg-brand-glow hover:bg-blue-400 text-dark-900 font-bold px-4 py-2 rounded-lg text-xs transition-all shadow-glow hover:shadow-glow-active flex items-center gap-2">
+                    <i class="fas fa-download"></i> <span class="hidden sm:inline">EXPORT</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex overflow-hidden relative">
+        
+        <!-- Left Toolbar -->
+        <aside class="bg-dark-900/90 backdrop-blur border-r border-dark-700 w-20 hidden md:flex flex-col items-center py-6 gap-6 z-10 shadow-xl">
+            <div class="flex flex-col gap-3 w-full px-3">
+                <button class="tool-btn active w-full aspect-square rounded-xl flex flex-col gap-1 items-center justify-center text-gray-400" data-tool="pencil" title="Pencil (P)">
+                    <i class="fas fa-pencil-alt text-lg"></i>
+                    <span class="text-[9px] font-bold tracking-wider">DRAW</span>
+                </button>
+                <button class="tool-btn w-full aspect-square rounded-xl flex flex-col gap-1 items-center justify-center text-gray-400" data-tool="eraser" title="Eraser (E)">
+                    <i class="fas fa-eraser text-lg"></i>
+                    <span class="text-[9px] font-bold tracking-wider">ERASE</span>
+                </button>
+                <button class="tool-btn w-full aspect-square rounded-xl flex flex-col gap-1 items-center justify-center text-gray-400" data-tool="bucket" title="Fill (B)">
+                    <i class="fas fa-fill-drip text-lg"></i>
+                    <span class="text-[9px] font-bold tracking-wider">FILL</span>
+                </button>
+                <button class="tool-btn w-full aspect-square rounded-xl flex flex-col gap-1 items-center justify-center text-gray-400" data-tool="picker" title="Picker (I)">
+                    <i class="fas fa-eye-dropper text-lg"></i>
+                    <span class="text-[9px] font-bold tracking-wider">PICK</span>
+                </button>
+            </div>
+            
+            <div class="mt-auto flex flex-col items-center gap-4 w-full px-3 pb-2">
+                 <div class="w-full aspect-square bg-dark-800 border border-dark-600 checkboard rounded-lg overflow-hidden relative shadow-inner group">
+                    <canvas id="preview-canvas" width="16" height="16" class="w-full h-full object-contain"></canvas>
+                    <div class="absolute inset-0 border-2 border-dark-700 rounded-lg pointer-events-none"></div>
+                    <div class="absolute bottom-1 right-1 px-1 bg-black/60 rounded text-[8px] text-brand-glow font-mono opacity-0 group-hover:opacity-100 transition-opacity">PREV</div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Center Stage -->
+        <main class="flex-1 flex flex-col bg-dark-950 overflow-hidden relative">
+            
+            <!-- Canvas Area -->
+            <div class="flex-1 relative flex items-center justify-center overflow-hidden checkboard cursor-crosshair" id="workspace">
+                <div id="canvas-wrapper" class="relative shadow-2xl transition-transform duration-200">
+                    <!-- Reference Image Layer -->
+                    <img id="reference-image" class="absolute inset-0 w-full h-full object-contain pointer-events-none hidden select-none z-0 opacity-40" alt="Reference">
+                    <!-- Main Canvas -->
+                    <canvas id="main-canvas" class="block bg-transparent relative z-10"></canvas>
+                </div>
+                <!-- Floating Status -->
+                <div id="anim-status" class="md:hidden absolute top-4 left-4 text-[10px] text-brand-glow font-mono opacity-0 transition-opacity bg-black/50 backdrop-blur px-3 py-1 rounded-full border border-brand-glow/20 z-20">
+                    <i class="fas fa-circle text-[6px] animate-pulse mr-1"></i> PLAYING
+                </div>
+            </div>
+
+            <!-- Timeline Panel -->
+            <div id="timeline-panel" class="h-32 bg-dark-900 border-t border-dark-700 flex flex-col shrink-0 transition-all duration-300 shadow-[0_-5px_15px_rgba(0,0,0,0.3)] z-10">
+                <div class="h-9 border-b border-dark-700 flex items-center px-4 justify-between bg-dark-800/50">
+                    <div class="flex items-center gap-3">
+                        <span class="text-[10px] font-bold text-gray-500 uppercase tracking-widest flex items-center gap-2"><i class="fas fa-layer-group"></i> Frames</span>
+                        <span id="frame-counter" class="text-[10px] font-mono text-brand-glow bg-brand-glow/10 border border-brand-glow/20 px-2 py-0.5 rounded-full">1 / 1</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                         <button id="btn-onion" class="text-gray-400 hover:text-white text-xs px-3 py-1 rounded-full border border-dark-600 hover:border-brand-glow hover:bg-dark-700 transition-all flex items-center gap-2" title="Toggle Onion Skin"><i class="fas fa-ghost"></i> Onion Skin</button>
+                    </div>
+                </div>
+                <div class="flex-1 flex items-center gap-3 overflow-x-auto p-3 no-scrollbar" id="timeline-container">
+                    <button id="btn-add-frame" class="shrink-0 w-20 h-20 rounded-xl border-2 border-dashed border-dark-600 hover:border-brand-glow text-dark-600 hover:text-brand-glow flex flex-col items-center justify-center gap-2 transition-colors bg-dark-800/30 hover:bg-dark-800">
+                        <i class="fas fa-plus text-lg"></i><span class="text-[9px] font-bold">NEW</span>
+                    </button>
+                </div>
+            </div>
+        </main>
+
+        <!-- Right Panel -->
+        <aside class="bg-dark-900/90 backdrop-blur border-l border-dark-700 w-72 hidden md:flex flex-col z-10 shadow-xl">
+            <!-- Anim Controls -->
+            <div id="desktop-anim-panel" class="p-5 border-b border-dark-700 transition-all bg-dark-800/30">
+                <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-4 flex justify-between items-center">
+                    <span>Playback</span>
+                    <span id="fps-display" class="text-brand-glow font-mono bg-dark-950 px-2 py-0.5 rounded border border-dark-700 text-[10px]">12 FPS</span>
+                </h3>
+                <div class="flex items-center gap-2 mb-4">
+                    <button id="btn-play" class="flex-1 bg-brand-glow text-dark-950 font-black py-2 rounded-lg text-xs hover:bg-white hover:scale-[1.02] transition-all shadow-lg shadow-brand-glow/20 flex items-center justify-center gap-2"><i class="fas fa-play"></i> PLAY</button>
+                    <button id="btn-copy-frame" class="w-9 h-9 rounded-lg border border-dark-600 bg-dark-800 hover:bg-dark-700 text-gray-400 hover:text-white transition-colors" title="Duplicate"><i class="fas fa-copy"></i></button>
+                    <button id="btn-delete-frame" class="w-9 h-9 rounded-lg border border-dark-600 bg-dark-800 hover:bg-red-900/20 text-gray-400 hover:text-red-400 hover:border-red-500/50 transition-colors" title="Delete"><i class="fas fa-trash"></i></button>
+                </div>
+                <div class="flex items-center gap-3 bg-dark-950 p-2 rounded-lg border border-dark-700">
+                    <i class="fas fa-tachometer-alt text-gray-600 text-xs pl-1"></i>
+                    <input type="range" id="fps-slider" min="1" max="60" value="12" class="flex-1 accent-brand-glow">
+                </div>
+                <button id="btn-download-sheet" class="w-full mt-3 bg-dark-800 hover:bg-dark-700 text-gray-300 border border-dark-600 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 hover:text-white"><i class="fas fa-film"></i> EXPORT SPRITE SHEET</button>
+            </div>
+
+            <!-- Reference Controls -->
+            <div id="desktop-ref-panel" class="p-5 border-b border-dark-700 bg-dark-800/20">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider">Reference</h3>
+                    <label class="cursor-pointer text-[10px] text-brand-glow hover:underline hover:text-white flex items-center gap-1 transition-colors">
+                        <i class="fas fa-upload"></i> Load Image
+                        <input type="file" id="ref-file-input" accept="image/*" class="hidden">
+                    </label>
+                </div>
+                <div id="ref-controls" class="hidden animate-fade-in">
+                    <div class="flex items-center gap-2 mb-3">
+                        <button id="btn-toggle-ref" class="flex-1 bg-dark-700 hover:bg-dark-600 text-gray-300 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 border border-dark-600"><i class="fas fa-eye"></i> <span id="ref-toggle-text">Visible</span></button>
+                        <button id="btn-clear-ref" class="w-8 h-8 flex items-center justify-center rounded-lg bg-dark-700 hover:bg-red-900/30 text-gray-400 hover:text-red-400 transition-colors border border-dark-600 hover:border-red-500/30"><i class="fas fa-times"></i></button>
+                    </div>
+                    <div class="flex items-center gap-3 px-1">
+                        <i class="fas fa-adjust text-gray-600 text-xs"></i>
+                        <input type="range" id="ref-opacity-slider" min="10" max="100" value="40" class="flex-1 accent-brand-glow h-1 bg-dark-700 rounded-full appearance-none">
+                    </div>
+                </div>
+                <div id="ref-placeholder" class="text-[10px] text-gray-600 italic text-center py-2 border border-dashed border-dark-700 rounded-lg">No image loaded</div>
+            </div>
+
+            <!-- Palette -->
+            <div class="p-5 flex-1 overflow-y-auto">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider">Palette</h3>
+                    <button class="text-[10px] text-brand-glow hover:underline">Reset</button>
+                </div>
+                <div class="grid grid-cols-5 gap-2" id="desktop-palette"></div>
+                <div class="mt-4 pt-4 border-t border-dark-700">
+                    <div class="flex gap-2 items-center bg-dark-950 p-1.5 rounded-lg border border-dark-700">
+                        <div class="relative w-8 h-8 rounded overflow-hidden shadow-inner border border-dark-600">
+                            <input type="color" id="color-picker-input" value="#cba6f7" class="absolute -top-1/2 -left-1/2 w-[200%] h-[200%] cursor-pointer p-0 m-0">
+                        </div>
+                        <input type="text" id="hex-input" value="#CBA6F7" class="flex-1 bg-transparent text-xs text-gray-300 px-2 font-mono uppercase focus:outline-none placeholder-gray-600">
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Grid Size -->
+            <div class="p-4 border-t border-dark-700 bg-dark-800/30">
+                <div class="relative">
+                    <i class="fas fa-th absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs"></i>
+                    <select id="grid-size-select" class="w-full bg-dark-950 border border-dark-700 text-xs text-gray-300 rounded-lg py-2 pl-9 pr-2 focus:outline-none focus:border-brand-glow focus:ring-1 focus:ring-brand-glow/50 transition-all appearance-none cursor-pointer">
+                        <option value="8">8x8 Grid</option>
+                        <option value="16" selected>16x16 Grid</option>
+                        <option value="32">32x32 Grid</option>
+                        <option value="64">64x64 Grid</option>
+                    </select>
+                    <i class="fas fa-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-gray-600 text-[10px] pointer-events-none"></i>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- AI Generator Modal -->
+    <div id="ai-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex-col items-center justify-center p-4">
+        <div class="modal-content bg-dark-900 border border-dark-700 w-full max-w-md rounded-2xl shadow-2xl p-6 relative">
+            <button id="btn-close-ai" class="absolute top-4 right-4 text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+            
+            <div class="text-center mb-6">
+                <div class="w-12 h-12 bg-gradient-to-br from-brand-magic to-purple-500 rounded-xl flex items-center justify-center shadow-magic text-dark-950 text-xl mx-auto mb-3">
+                    <i class="fas fa-robot"></i>
+                </div>
+                <h2 class="text-lg font-bold text-white tracking-wide">AI Sprite Generator</h2>
+                <p class="text-xs text-gray-400 mt-1">Describe a character or object to generate</p>
+            </div>
+
+            <div class="space-y-4">
+                <div class="bg-dark-950 border border-dark-700 rounded-xl p-3">
+                    <textarea id="ai-prompt" rows="3" class="w-full bg-transparent text-sm text-gray-300 placeholder-gray-600 focus:outline-none resize-none" placeholder="e.g. A pixel art blue potion bottle, glowing, dark background..."></textarea>
+                </div>
+                
+                <div class="flex items-center gap-3 text-xs text-gray-400">
+                    <label class="flex items-center gap-2 cursor-pointer hover:text-white">
+                        <input type="radio" name="ai-target" value="canvas" class="accent-brand-magic" checked> Add to Canvas
+                    </label>
+                    <label class="flex items-center gap-2 cursor-pointer hover:text-white">
+                        <input type="radio" name="ai-target" value="reference" class="accent-brand-magic"> Add as Reference
+                    </label>
+                </div>
+
+                <button id="btn-generate-ai" class="w-full bg-brand-magic hover:bg-white text-dark-950 font-bold py-3 rounded-xl transition-all shadow-magic hover:scale-[1.02] flex items-center justify-center gap-2">
+                    <i class="fas fa-sparkles"></i> GENERATE
+                </button>
+                
+                <div id="ai-status" class="hidden text-center text-xs text-brand-magic animate-pulse mt-2">
+                    <i class="fas fa-circle-notch fa-spin"></i> Generating artwork...
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mobile Bottom Bar -->
+    <div class="md:hidden bg-dark-900 border-t border-dark-700 shrink-0 z-30 pb-safe">
+        <div class="flex overflow-x-auto gap-3 p-3 border-b border-dark-700 no-scrollbar items-center bg-dark-950" id="mobile-palette">
+            <input type="color" id="mobile-color-input" class="shrink-0 w-8 h-8 rounded-full border-2 border-white/20 p-0 overflow-hidden shadow-lg">
+            <div class="w-px h-6 bg-dark-700 shrink-0 mx-1"></div>
+        </div>
+        <div class="grid grid-cols-6 items-center p-2" id="mobile-tools-grid">
+            <button class="tool-btn col-span-1 p-3 text-gray-400 rounded-lg" id="btn-play-mobile"><i class="fas fa-play"></i></button>
+            <button class="tool-btn col-span-1 active p-3 text-gray-400 rounded-lg" data-tool="pencil"><i class="fas fa-pencil-alt"></i></button>
+            <button class="tool-btn col-span-1 p-3 text-gray-400 rounded-lg" data-tool="eraser"><i class="fas fa-eraser"></i></button>
+            <button class="tool-btn col-span-1 p-3 text-gray-400 rounded-lg" data-tool="bucket"><i class="fas fa-fill-drip"></i></button>
+            <button class="tool-btn col-span-1 p-3 text-gray-400 rounded-lg" data-tool="picker"><i class="fas fa-eye-dropper"></i></button>
+            <button class="col-span-1 p-3 text-gray-400 rounded-lg" id="btn-mobile-more"><i class="fas fa-bars"></i></button>
+        </div>
+    </div>
+    
+    <!-- Mobile Extra Menu -->
+    <div id="mobile-menu" class="fixed inset-0 bg-black/90 backdrop-blur-sm z-50 hidden flex-col justify-end">
+        <div class="bg-dark-800 rounded-t-2xl p-6 animate-slide-up border-t border-dark-700 shadow-2xl overflow-y-auto max-h-[80vh]">
+            <div class="flex justify-between items-center mb-6 border-b border-dark-700 pb-4">
+                <div class="flex items-center gap-3">
+                    <i class="fas fa-cog text-brand-glow"></i>
+                    <h3 class="text-white font-bold tracking-wide">TOOLS & OPTIONS</h3>
+                </div>
+                <button id="btn-close-menu" class="text-gray-400 w-8 h-8 flex items-center justify-center rounded-full bg-dark-700"><i class="fas fa-times"></i></button>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-4 mb-6">
+                <button id="btn-mobile-copy" class="flex items-center justify-center gap-3 text-gray-300 p-3 rounded-xl bg-dark-700 border border-dark-600"><i class="fas fa-copy"></i> <span class="text-xs font-bold">DUPLICATE</span></button>
+                <button id="btn-mobile-delete" class="flex items-center justify-center gap-3 text-red-300 p-3 rounded-xl bg-red-900/10 border border-red-900/30"><i class="fas fa-trash"></i> <span class="text-xs font-bold">DELETE</span></button>
+            </div>
+            
+            <!-- Mobile Reference -->
+            <div class="mb-6 bg-dark-900/50 p-4 rounded-xl border border-dark-700">
+                <h4 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Reference Image</h4>
+                <div class="flex gap-2 mb-3">
+                     <label class="flex-1 bg-dark-700 text-brand-glow py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"><i class="fas fa-upload"></i> Load<input type="file" id="mobile-ref-input" accept="image/*" class="hidden"></label>
+                    <button id="btn-mobile-ref-clear" class="w-10 flex items-center justify-center bg-dark-700 text-red-400 rounded-lg"><i class="fas fa-times"></i></button>
+                </div>
+                <div class="flex items-center gap-3"><span class="text-xs text-gray-400 w-12">Opacity</span><input type="range" id="mobile-ref-opacity" min="10" max="100" value="40" class="flex-1 accent-brand-glow h-1 bg-dark-700 rounded-full appearance-none"></div>
+            </div>
+
+            <div class="space-y-4 bg-dark-900/50 p-4 rounded-xl border border-dark-700">
+                 <div class="flex items-center justify-between text-gray-300 text-sm"><span>Grid Size</span><select id="mobile-grid-select" class="bg-dark-800 text-white text-xs p-2 rounded-lg border border-dark-600 outline-none"><option value="8">8x8</option><option value="16" selected>16x16</option><option value="32">32x32</option><option value="64">64x64</option></select></div>
+                <div class="flex items-center justify-between text-gray-300 text-sm border-t border-dark-700 pt-3"><span>Onion Skin</span><button id="btn-mobile-onion" class="w-12 h-6 bg-dark-600 rounded-full relative transition-colors shadow-inner"><div class="w-4 h-4 bg-white rounded-full absolute top-1 left-1 transition-transform shadow-md"></div></button></div>
+                <div class="flex items-center justify-between text-gray-300 text-sm border-t border-dark-700 pt-3"><span>Show Grid</span><button id="btn-mobile-grid" class="w-12 h-6 bg-brand-glow rounded-full relative transition-colors shadow-glow"><div class="w-4 h-4 bg-white rounded-full absolute top-1 left-1 transition-transform translate-x-full shadow-md"></div></button></div>
+            </div>
+        </div>
+    </div>
+
+<script>
+    const apiKey = ""; 
+    
+    /* --- Core Configuration --- */
+    const CONFIG = {
+        defaultSize: 16,
+        canvasMaxSize: 800,
+        defaultColor: '#cba6f7',
+        palette: [
+            '#000000', '#1d2b53', '#7e2553', '#008751',
+            '#ab5236', '#5f574f', '#c2c3c7', '#fff1e8',
+            '#ff004d', '#ffa300', '#ffec27', '#00e436',
+            '#29adff', '#83769c', '#ff77a8', '#ffccaa'
+        ]
+    };
+
+    /* --- Application State --- */
+    const state = {
+        width: CONFIG.defaultSize,
+        height: CONFIG.defaultSize,
+        scale: 1,
+        isDrawing: false,
+        tool: 'pencil',
+        color: CONFIG.defaultColor,
+        showGrid: true,
+        animationMode: true, 
+        frames: [], 
+        currentFrameIndex: 0,
+        onionSkin: false,
+        isPlaying: false,
+        fps: 12,
+        lastFrameTime: 0,
+        previewFrameIndex: 0,
+        lastPreviewTime: 0,
+        history: [],
+        historyIndex: -1,
+        reference: { visible: false, opacity: 0.4, hasImage: false }
+    };
+
+    let els = {}; // Initialize empty, populate in init()
+    const ctx = document.getElementById('main-canvas').getContext('2d', { willReadFrequently: true });
+
+    function init() {
+        // Populate Elements Cache
+        els = {
+            canvas: document.getElementById('main-canvas'),
+            previewCanvas: document.getElementById('preview-canvas'),
+            canvasWrapper: document.getElementById('canvas-wrapper'),
+            timelinePanel: document.getElementById('timeline-panel'),
+            timelineContainer: document.getElementById('timeline-container'),
+            desktopAnimPanel: document.getElementById('desktop-anim-panel'),
+            // AI
+            aiModal: document.getElementById('ai-modal'),
+            aiPrompt: document.getElementById('ai-prompt'),
+            btnOpenAI: document.getElementById('btn-open-ai'),
+            btnCloseAI: document.getElementById('btn-close-ai'),
+            btnGenerateAI: document.getElementById('btn-generate-ai'),
+            aiStatus: document.getElementById('ai-status'),
+            // Reference
+            referenceImage: document.getElementById('reference-image'),
+            refFileInput: document.getElementById('ref-file-input'),
+            refControls: document.getElementById('ref-controls'),
+            refPlaceholder: document.getElementById('ref-placeholder'),
+            btnToggleRef: document.getElementById('btn-toggle-ref'),
+            btnClearRef: document.getElementById('btn-clear-ref'),
+            refOpacitySlider: document.getElementById('ref-opacity-slider'),
+            refToggleText: document.getElementById('ref-toggle-text'),
+            mobileRefInput: document.getElementById('mobile-ref-input'),
+            mobileRefOpacity: document.getElementById('mobile-ref-opacity'),
+            btnMobileRefClear: document.getElementById('btn-mobile-ref-clear'),
+            // Standard
+            colorInput: document.getElementById('color-picker-input'),
+            hexInput: document.getElementById('hex-input'),
+            mobileColorInput: document.getElementById('mobile-color-input'),
+            fpsSlider: document.getElementById('fps-slider'),
+            gridSelect: document.getElementById('grid-size-select'),
+            mobileGridSelect: document.getElementById('mobile-grid-select'),
+            fileInput: document.getElementById('file-input'), // Warning: used in label logic potentially
+            btnAddFrame: document.getElementById('btn-add-frame'),
+            btnPlay: document.getElementById('btn-play'),
+            btnPlayMobile: document.getElementById('btn-play-mobile'),
+            btnOnion: document.getElementById('btn-onion'),
+            btnMobileOnion: document.getElementById('btn-mobile-onion'),
+            btnToggleGrid: document.getElementById('btn-toggle-grid'),
+            btnToggleAnimMode: document.getElementById('btn-toggle-anim-mode'),
+            btnMobileGrid: document.getElementById('btn-mobile-grid'),
+            btnCopyFrame: document.getElementById('btn-copy-frame'),
+            btnDeleteFrame: document.getElementById('btn-delete-frame'),
+            btnDownload: document.getElementById('btn-download'),
+            btnDownloadSheet: document.getElementById('btn-download-sheet'),
+            btnUndo: document.getElementById('btn-undo'),
+            btnRedo: document.getElementById('btn-redo'),
+            btnClear: document.getElementById('btn-clear'),
+            btnMobileMore: document.getElementById('btn-mobile-more'),
+            btnCloseMenu: document.getElementById('btn-close-menu'),
+            mobileMenu: document.getElementById('mobile-menu'),
+            fpsDisplay: document.getElementById('fps-display'),
+            frameCounter: document.getElementById('frame-counter'),
+            desktopPalette: document.getElementById('desktop-palette'),
+            mobilePalette: document.getElementById('mobile-palette'),
+            toolBtns: document.querySelectorAll('.tool-btn')
+        };
+
+        state.frames.push(createEmptyGrid(state.width));
+        renderPalette();
+        setupEvents();
+        setupReferenceEvents();
+        setupAIEvents();
+        resizeCanvas(state.width);
+        updateAnimModeUI();
+        updateGridToggleUI();
+        requestAnimationFrame(gameLoop);
+    }
+
+    const addListener = (el, event, handler) => {
+        if (el) el.addEventListener(event, handler);
+    };
+
+    /* --- Logic --- */
+    function createEmptyGrid(size) {
+        return Array(size).fill().map(() => Array(size).fill(null));
+    }
+
+    function gameLoop(timestamp) {
+        const interval = 1000 / state.fps;
+        if (state.isPlaying && timestamp - state.lastFrameTime > interval) {
+            state.lastFrameTime = timestamp;
+            state.currentFrameIndex = (state.currentFrameIndex + 1) % state.frames.length;
+            updateTimelineUI();
+            draw(); 
+        }
+        if (state.animationMode && timestamp - state.lastPreviewTime > interval) {
+            state.lastPreviewTime = timestamp;
+            state.previewFrameIndex = (state.previewFrameIndex + 1) % state.frames.length;
+            renderPreviewBox();
+        } else if (!state.animationMode) {
+            state.previewFrameIndex = state.currentFrameIndex;
+            renderPreviewBox();
+        }
+        requestAnimationFrame(gameLoop);
+    }
+
+    function resizeCanvas(size) {
+        state.width = size; state.height = size;
+        state.frames = [createEmptyGrid(size)];
+        state.currentFrameIndex = 0; state.previewFrameIndex = 0;
+        fitCanvasToScreen(); saveHistory(); draw(); renderTimeline();
+    }
+
+    function fitCanvasToScreen() {
+        const container = els.canvasWrapper.parentElement;
+        setTimeout(() => {
+            const availW = container.clientWidth - 32;
+            const availH = container.clientHeight - 32;
+            const rawScale = Math.min(availW / state.width, availH / state.height);
+            state.scale = Math.floor(rawScale);
+            if (state.scale < 1) state.scale = 1;
+            els.canvas.width = state.width * state.scale;
+            els.canvas.height = state.height * state.scale;
+            els.canvasWrapper.style.width = `${els.canvas.width}px`;
+            els.canvasWrapper.style.height = `${els.canvas.height}px`;
+            draw();
+        }, 10);
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, els.canvas.width, els.canvas.height);
+        if (state.onionSkin && state.currentFrameIndex > 0) drawFrame(ctx, state.frames[state.currentFrameIndex - 1], 0.3);
+        drawFrame(ctx, state.frames[state.currentFrameIndex], 1.0);
+        if (state.showGrid) drawGridLines();
+    }
+
+    function drawFrame(context, grid, opacity) {
+        context.globalAlpha = opacity;
+        for(let y=0; y<state.height; y++) {
+            for(let x=0; x<state.width; x++) {
+                const c = grid[y][x];
+                if (c) { context.fillStyle = c; context.fillRect(x * state.scale, y * state.scale, state.scale, state.scale); }
+            }
+        }
+        context.globalAlpha = 1.0;
+    }
+
+    function drawGridLines() {
+        ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth = 1; ctx.beginPath();
+        for(let i=0; i<=state.width; i++) { ctx.moveTo(i * state.scale, 0); ctx.lineTo(i * state.scale, els.canvas.height); }
+        for(let i=0; i<=state.height; i++) { ctx.moveTo(0, i * state.scale); ctx.lineTo(els.canvas.width, i * state.scale); }
+        ctx.stroke();
+    }
+
+    function renderPreviewBox() {
+        const pCtx = els.previewCanvas.getContext('2d');
+        els.previewCanvas.width = state.width; els.previewCanvas.height = state.height;
+        pCtx.clearRect(0, 0, state.width, state.height);
+        const grid = state.frames[state.previewFrameIndex] || state.frames[0];
+        if (!grid) return;
+        for(let y=0; y<grid.length; y++) {
+            for(let x=0; x<grid[0].length; x++) {
+                if (grid[y][x]) { pCtx.fillStyle = grid[y][x]; pCtx.fillRect(x, y, 1, 1); }
+            }
+        }
+    }
+
+    /* --- Input --- */
+    function getPos(e) {
+        const rect = els.canvas.getBoundingClientRect();
+        const x = Math.floor((e.clientX - rect.left) / state.scale);
+        const y = Math.floor((e.clientY - rect.top) / state.scale);
+        return { x, y };
+    }
+
+    function startStroke(e) {
+        if (state.isPlaying) return;
+        state.isDrawing = true;
+        const { x, y } = getPos(e);
+        if (state.tool === 'bucket') { fill(x, y, state.color); saveHistory(); draw(); updateTimelineThumb(state.currentFrameIndex); }
+        else if (state.tool === 'picker') pick(x, y);
+        else { paint(x, y); draw(); }
+    }
+
+    function moveStroke(e) {
+        if (!state.isDrawing || state.isPlaying) return;
+        const cx = e.clientX || (e.touches && e.touches[0].clientX);
+        const cy = e.clientY || (e.touches && e.touches[0].clientY);
+        if(!cx || !cy) return;
+        const fakeE = { clientX: cx, clientY: cy };
+        const { x, y } = getPos(fakeE);
+        if (state.tool === 'pencil' || state.tool === 'eraser') { paint(x, y); draw(); }
+    }
+
+    function endStroke() {
+        if (state.isDrawing) { state.isDrawing = false; if (state.tool === 'pencil' || state.tool === 'eraser') { saveHistory(); updateTimelineThumb(state.currentFrameIndex); } }
+    }
+
+    function paint(x, y) {
+        if (x < 0 || x >= state.width || y < 0 || y >= state.height) return;
+        const color = state.tool === 'eraser' ? null : state.color;
+        if (state.frames[state.currentFrameIndex][y][x] !== color) { state.frames[state.currentFrameIndex][y][x] = color; }
+    }
+
+    function fill(startX, startY, newColor) {
+        if (startX < 0 || startX >= state.width || startY < 0 || startY >= state.height) return;
+        const grid = state.frames[state.currentFrameIndex];
+        const targetColor = grid[startY][startX];
+        if (targetColor === newColor) return;
+        const q = [[startX, startY]];
+        while(q.length) {
+            const [x, y] = q.pop();
+            if (grid[y][x] === targetColor) {
+                grid[y][x] = newColor;
+                if (x+1 < state.width) q.push([x+1, y]);
+                if (x-1 >= 0) q.push([x-1, y]);
+                if (y+1 < state.height) q.push([x, y+1]);
+                if (y-1 >= 0) q.push([x, y-1]);
+            }
+        }
+    }
+
+    function pick(x, y) {
+        if (x < 0 || x >= state.width || y < 0 || y >= state.height) return;
+        const c = state.frames[state.currentFrameIndex][y][x];
+        if (c) { state.color = c; updateColorUI(c); state.tool = 'pencil'; updateToolUI(); }
+    }
+
+    /* --- Logic: Reference & AI --- */
+    function processImage(img, target) {
+        // Logic to draw image onto canvas
+        if (target === 'reference') {
+            els.referenceImage.src = img.src;
+            state.reference.hasImage = true;
+            state.reference.visible = true;
+            updateReferenceUI();
+        } else {
+            // Pixelate logic
+            const tCan = document.createElement('canvas');
+            tCan.width = state.width; tCan.height = state.height;
+            const tCtx = tCan.getContext('2d');
+            // Center fit
+            const scale = Math.min(state.width / img.width, state.height / img.height);
+            const w = img.width * scale; const h = img.height * scale;
+            tCtx.drawImage(img, (state.width - w)/2, (state.height - h)/2, w, h);
+            
+            const d = tCtx.getImageData(0,0,state.width,state.height).data;
+            const newGrid = state.frames[state.currentFrameIndex];
+            
+            for(let y=0; y<state.height; y++) {
+                for(let x=0; x<state.width; x++) {
+                    const i = (y*state.width+x)*4;
+                    if(d[i+3] > 128) {
+                        newGrid[y][x] = `rgb(${d[i]},${d[i+1]},${d[i+2]})`;
+                    }
+                }
+            }
+            saveHistory(); draw(); renderTimeline();
+        }
+    }
+
+    function setupReferenceEvents() {
+        const loadReference = (file) => {
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                els.referenceImage.src = e.target.result;
+                state.reference.hasImage = true;
+                state.reference.visible = true;
+                updateReferenceUI();
+            };
+            reader.readAsDataURL(file);
+        };
+        addListener(els.refFileInput, 'change', (e) => loadReference(e.target.files[0]));
+        addListener(els.btnToggleRef, 'click', toggleReference);
+        addListener(els.btnClearRef, 'click', clearReference);
+        addListener(els.refOpacitySlider, 'input', (e) => updateRefOpacity(e.target.value));
+        addListener(els.mobileRefInput, 'change', (e) => loadReference(e.target.files[0]));
+        addListener(els.mobileRefOpacity, 'input', (e) => updateRefOpacity(e.target.value));
+        addListener(els.btnMobileRefClear, 'click', clearReference);
+    }
+    
+    function toggleReference() {
+        if (!state.reference.hasImage) return;
+        state.reference.visible = !state.reference.visible;
+        updateReferenceUI();
+    }
+    
+    function clearReference() {
+        state.reference.hasImage = false; state.reference.visible = false;
+        els.referenceImage.src = ''; els.refFileInput.value = '';
+        updateReferenceUI();
+    }
+    
+    function updateRefOpacity(val) {
+        state.reference.opacity = val / 100;
+        els.referenceImage.style.opacity = state.reference.opacity;
+        els.refOpacitySlider.value = val; els.mobileRefOpacity.value = val;
+    }
+    
+    function updateReferenceUI() {
+        if (state.reference.hasImage) {
+            els.refControls.classList.remove('hidden'); els.refPlaceholder.classList.add('hidden');
+            if (state.reference.visible) {
+                els.referenceImage.classList.remove('hidden');
+                els.btnToggleRef.classList.add('text-brand-glow', 'border-brand-glow/50');
+                els.refToggleText.textContent = "Visible";
+                els.referenceImage.style.opacity = state.reference.opacity;
+            } else {
+                els.referenceImage.classList.add('hidden');
+                els.btnToggleRef.classList.remove('text-brand-glow', 'border-brand-glow/50');
+                els.refToggleText.textContent = "Hidden";
+            }
+        } else {
+            els.refControls.classList.add('hidden'); els.refPlaceholder.classList.remove('hidden'); els.referenceImage.classList.add('hidden');
+        }
+    }
+
+    /* --- AI Logic --- */
+    function setupAIEvents() {
+        addListener(els.btnOpenAI, 'click', () => { els.aiModal.classList.remove('hidden', 'flex'); els.aiModal.classList.add('flex'); });
+        addListener(els.btnCloseAI, 'click', () => els.aiModal.classList.add('hidden'));
+        
+        addListener(els.btnGenerateAI, 'click', async () => {
+            const prompt = els.aiPrompt.value;
+            if (!prompt) return;
+            
+            els.btnGenerateAI.disabled = true;
+            els.btnGenerateAI.innerHTML = '<i class="fas fa-spinner fa-spin"></i> GENERATING...';
+            els.aiStatus.classList.remove('hidden');
+            
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/imagen-4.0-generate-001:predict?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        instances: [{ prompt: "pixel art sprite of " + prompt + ", white background, centered, isolated, 8bit style" }],
+                        parameters: { sampleCount: 1 }
+                    })
+                });
+                
+                const data = await response.json();
+                if (data.error) throw new Error(data.error.message);
+                
+                const base64 = data.predictions[0].bytesBase64Encoded;
+                const img = new Image();
+                img.onload = () => {
+                    const target = document.querySelector('input[name="ai-target"]:checked').value;
+                    processImage(img, target);
+                    els.aiModal.classList.add('hidden');
+                    els.btnGenerateAI.disabled = false;
+                    els.btnGenerateAI.innerHTML = '<i class="fas fa-sparkles"></i> GENERATE';
+                    els.aiStatus.classList.add('hidden');
+                };
+                img.src = `data:image/png;base64,${base64}`;
+                
+            } catch (err) {
+                alert("AI Generation Failed: " + err.message);
+                els.btnGenerateAI.disabled = false;
+                els.btnGenerateAI.innerHTML = '<i class="fas fa-sparkles"></i> GENERATE';
+                els.aiStatus.classList.add('hidden');
+            }
+        });
+    }
+
+    /* --- General UI & Events --- */
+    function setupEvents() {
+        window.addEventListener('resize', () => { fitCanvasToScreen(); draw(); });
+        
+        if (els.toolBtns) {
+            els.toolBtns.forEach(btn => btn.addEventListener('click', () => { state.tool = btn.dataset.tool; updateToolUI(); }));
+        }
+        
+        const updateColor = (c) => { state.color = c; updateColorUI(c); };
+        addListener(els.colorInput, 'input', (e) => updateColor(e.target.value));
+        addListener(els.mobileColorInput, 'input', (e) => updateColor(e.target.value));
+        addListener(els.hexInput, 'change', (e) => { let c=e.target.value; if(!c.startsWith('#')) c='#'+c; updateColor(c); });
+        
+        addListener(els.canvas, 'mousedown', startStroke);
+        window.addEventListener('mousemove', moveStroke);
+        window.addEventListener('mouseup', endStroke);
+        addListener(els.canvas, 'touchstart', (e) => { e.preventDefault(); startStroke(e.touches[0]); }, {passive:false});
+        addListener(els.canvas, 'touchmove', (e) => { e.preventDefault(); moveStroke(e.touches[0]); }, {passive:false});
+        window.addEventListener('touchend', endStroke);
+
+        addListener(els.btnAddFrame, 'click', addFrame);
+        addListener(els.btnCopyFrame, 'click', duplicateFrame);
+        addListener(els.btnDeleteFrame, 'click', deleteFrame);
+        
+        const btnMobileCopy = document.getElementById('btn-mobile-copy');
+        const btnMobileDelete = document.getElementById('btn-mobile-delete');
+        addListener(btnMobileCopy, 'click', duplicateFrame);
+        addListener(btnMobileDelete, 'click', deleteFrame);
+
+        const togglePlay = () => { state.isPlaying = !state.isPlaying; updatePlayUI(); };
+        addListener(els.btnPlay, 'click', togglePlay);
+        addListener(els.btnPlayMobile, 'click', togglePlay);
+        
+        addListener(els.btnToggleAnimMode, 'click', () => { state.animationMode = !state.animationMode; updateAnimModeUI(); });
+        addListener(els.btnToggleGrid, 'click', () => { state.showGrid = !state.showGrid; updateGridToggleUI(); draw(); });
+        
+        addListener(els.fpsSlider, 'input', (e) => { state.fps = parseInt(e.target.value); els.fpsDisplay.textContent = `${state.fps} FPS`; });
+        const toggleOnion = () => { state.onionSkin = !state.onionSkin; draw(); };
+        addListener(els.btnOnion, 'click', toggleOnion);
+        addListener(els.btnMobileOnion, 'click', toggleOnion);
+
+        const changeSize = (s) => resizeCanvas(parseInt(s));
+        addListener(els.gridSelect, 'change', (e) => changeSize(e.target.value));
+        addListener(els.mobileGridSelect, 'change', (e) => changeSize(e.target.value));
+
+        addListener(els.btnDownload, 'click', downloadFrame);
+        addListener(els.btnDownloadSheet, 'click', downloadSheet);
+        
+        // Use a wrapper for file input because label might trigger click
+        // but input is hidden. We rely on standard label behavior for desktop.
+        // For import button specifically:
+        const importInput = document.querySelector('label[title="Import Image to Canvas"] input');
+        addListener(importInput, 'change', uploadImage);
+
+        addListener(els.btnUndo, 'click', undo);
+        addListener(els.btnRedo, 'click', redo);
+        addListener(els.btnClear, 'click', clearCanvas);
+        addListener(els.btnMobileMore, 'click', () => els.mobileMenu.classList.remove('hidden'));
+        addListener(els.btnCloseMenu, 'click', () => els.mobileMenu.classList.add('hidden'));
+        
+        window.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); undo(); }
+            if ((e.ctrlKey || e.metaKey) && e.key === 'y') { e.preventDefault(); redo(); }
+            if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+        });
+    }
+
+    function updateLogo(input) {
+        if (input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = function(e) { document.getElementById('app-logo').src = e.target.result; }
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+
+    /* --- Helper UI Functions --- */
+    function updateAnimModeUI() {
+        if (state.animationMode) {
+            if(els.desktopAnimPanel) els.desktopAnimPanel.style.display = 'block'; 
+            if(els.timelinePanel) els.timelinePanel.style.display = 'flex'; 
+            if(els.btnPlayMobile) els.btnPlayMobile.style.visibility = 'visible';
+            if(els.btnToggleAnimMode) els.btnToggleAnimMode.classList.add('text-brand-glow', 'bg-brand-glow/10', 'border-brand-glow/50');
+        } else {
+            if(els.desktopAnimPanel) els.desktopAnimPanel.style.display = 'none'; 
+            if(els.timelinePanel) els.timelinePanel.style.display = 'none'; 
+            if(els.btnPlayMobile) els.btnPlayMobile.style.visibility = 'hidden';
+            if(state.isPlaying) { state.isPlaying = false; updatePlayUI(); }
+            if(els.btnToggleAnimMode) els.btnToggleAnimMode.classList.remove('text-brand-glow', 'bg-brand-glow/10');
+        }
+        fitCanvasToScreen();
+    }
+    
+    function updateGridToggleUI() {
+        if (state.showGrid) els.btnToggleGrid.classList.add('text-brand-glow', 'bg-brand-glow/10');
+        else els.btnToggleGrid.classList.remove('text-brand-glow', 'bg-brand-glow/10');
+    }
+
+    function updatePlayUI() {
+        const icon = state.isPlaying ? '<i class="fas fa-pause"></i>' : '<i class="fas fa-play"></i>';
+        els.btnPlay.innerHTML = icon + (state.isPlaying ? ' PAUSE' : ' PLAY');
+        els.btnPlayMobile.innerHTML = icon;
+        document.getElementById('anim-status').style.opacity = state.isPlaying ? '1' : '0';
+    }
+
+    function renderPalette() {
+        const makeBtn = (c, isMobile) => {
+            const b = document.createElement('button');
+            b.className = isMobile ? "shrink-0 w-8 h-8 rounded-full border border-dark-600 shadow-md" : "w-full aspect-square rounded-lg border border-dark-600 hover:border-white transition-all transform hover:scale-110 shadow-md";
+            b.style.backgroundColor = c; b.onclick = () => { state.color = c; updateColorUI(c); };
+            return b;
+        };
+        els.desktopPalette.innerHTML = ''; els.mobilePalette.innerHTML = '';
+        const div = document.createElement('div'); div.className="shrink-0 w-8 h-8 relative rounded-full overflow-hidden border-2 border-white/20 shadow-lg";
+        // Re-append the captured element to preserve reference
+        if(els.mobileColorInput) div.appendChild(els.mobileColorInput); 
+        els.mobilePalette.appendChild(div);
+        const s = document.createElement('div'); s.className="w-px h-6 bg-dark-700 shrink-0 mx-1"; els.mobilePalette.appendChild(s);
+        CONFIG.palette.forEach(c => { els.desktopPalette.appendChild(makeBtn(c, false)); els.mobilePalette.appendChild(makeBtn(c, true)); });
+    }
+
+    function updateColorUI(c) { 
+        if(els.colorInput) els.colorInput.value = c; 
+        if(els.mobileColorInput) els.mobileColorInput.value = c; 
+        if(els.hexInput) els.hexInput.value = c.toUpperCase(); 
+    }
+    function updateToolUI() { els.toolBtns.forEach(btn => { if(btn.dataset.tool === state.tool) btn.classList.add('active'); else btn.classList.remove('active'); }); }
+
+    /* --- Frame Ops --- */
+    function addFrame() { state.frames.splice(state.currentFrameIndex+1, 0, createEmptyGrid(state.width)); state.currentFrameIndex++; saveHistory(); renderTimeline(); draw(); }
+    function duplicateFrame() { state.frames.splice(state.currentFrameIndex+1, 0, JSON.parse(JSON.stringify(state.frames[state.currentFrameIndex]))); state.currentFrameIndex++; saveHistory(); renderTimeline(); draw(); }
+    function deleteFrame() { if(state.frames.length<=1)return; if(confirm("Delete?")){ state.frames.splice(state.currentFrameIndex,1); if(state.currentFrameIndex>=state.frames.length)state.currentFrameIndex=state.frames.length-1; saveHistory(); renderTimeline(); draw(); } }
+    function selectFrame(i) { state.currentFrameIndex = i; state.isPlaying = false; updatePlayUI(); updateTimelineUI(); draw(); }
+    function renderTimeline() {
+        const thumbs = Array.from(els.timelineContainer.querySelectorAll('.frame-thumb')); thumbs.forEach(t=>t.remove());
+        state.frames.forEach((f,i) => {
+            const btn = document.createElement('button'); btn.className = `frame-thumb shrink-0 w-20 h-20 bg-dark-900 rounded-xl relative group overflow-hidden ${i===state.currentFrameIndex?'active':''}`;
+            btn.onclick = () => selectFrame(i);
+            const c = document.createElement('canvas'); c.width=state.width; c.height=state.height; c.className="w-full h-full object-contain checkboard opacity-80 group-hover:opacity-100";
+            const ctx = c.getContext('2d'); const h=f.length; const w=f[0]?.length||0;
+            for(let y=0;y<h;y++) for(let x=0;x<w;x++) if(f[y]&&f[y][x]) { ctx.fillStyle=f[y][x]; ctx.fillRect(x,y,1,1); }
+            const n = document.createElement('div'); n.className="absolute top-1 left-1 bg-black/60 backdrop-blur text-[8px] px-1.5 py-0.5 text-gray-300 rounded font-mono"; n.textContent=i+1;
+            btn.append(c,n); els.timelineContainer.insertBefore(btn, els.btnAddFrame);
+        });
+        updateTimelineUI();
+    }
+    function updateTimelineThumb() { renderTimeline(); }
+    function updateTimelineUI() {
+        const thumbs = els.timelineContainer.querySelectorAll('.frame-thumb');
+        thumbs.forEach((t, i) => { if(i===state.currentFrameIndex){t.classList.add('active');t.scrollIntoView({behavior:'smooth',inline:'center'});}else t.classList.remove('active'); });
+        els.frameCounter.textContent=`${state.currentFrameIndex+1} / ${state.frames.length}`;
+    }
+
+    function saveHistory() {
+        if (state.historyIndex < state.history.length - 1) state.history = state.history.slice(0, state.historyIndex + 1);
+        state.history.push(JSON.parse(JSON.stringify(state.frames))); state.historyIndex++;
+        if (state.history.length > 20) { state.history.shift(); state.historyIndex--; }
+        els.btnUndo.disabled = state.historyIndex <= 0; els.btnRedo.disabled = state.historyIndex >= state.history.length - 1;
+    }
+    function undo() { if(state.historyIndex>0){ state.historyIndex--; restoreState(JSON.parse(JSON.stringify(state.history[state.historyIndex]))); els.btnUndo.disabled=state.historyIndex<=0; els.btnRedo.disabled=false; } }
+    function redo() { if(state.historyIndex<state.history.length-1){ state.historyIndex++; restoreState(JSON.parse(JSON.stringify(state.history[state.historyIndex]))); els.btnUndo.disabled=false; els.btnRedo.disabled=state.historyIndex>=state.history.length-1; } }
+    function restoreState(f) { 
+        state.frames=f; 
+        if(f[0].length!==state.height) { state.width=f[0][0].length; state.height=f[0].length; fitCanvasToScreen(); }
+        if(state.currentFrameIndex>=f.length) state.currentFrameIndex=f.length-1; 
+        renderTimeline(); draw(); 
+    }
+    function clearCanvas() { if(confirm('Clear?')) { state.frames[state.currentFrameIndex]=createEmptyGrid(state.width); saveHistory(); renderTimeline(); draw(); } }
+
+    function downloadFrame() { 
+        const a=document.createElement('a'); a.download=`frame_${state.currentFrameIndex+1}.png`; 
+        const c=document.createElement('canvas'); c.width=state.width; c.height=state.height; const ctx=c.getContext('2d');
+        const f=state.frames[state.currentFrameIndex];
+        for(let y=0;y<state.height;y++) for(let x=0;x<state.width;x++) if(f[y][x]){ctx.fillStyle=f[y][x];ctx.fillRect(x,y,1,1);}
+        a.href=c.toDataURL(); a.click(); 
+    }
+    function downloadSheet() {
+        const c=document.createElement('canvas'); c.width=state.width*state.frames.length; c.height=state.height; const ctx=c.getContext('2d');
+        state.frames.forEach((f,i)=>{ for(let y=0;y<state.height;y++) for(let x=0;x<state.width;x++) if(f[y][x]){ctx.fillStyle=f[y][x];ctx.fillRect((i*state.width)+x,y,1,1);} });
+        const a=document.createElement('a'); a.download=`spritesheet_${Date.now()}.png`; a.href=c.toDataURL(); a.click();
+    }
+    function uploadImage(e) {
+        const file=e.target.files[0]; if(!file)return;
+        const img=new Image(); 
+        const reader=new FileReader();
+        reader.onload=(ev)=>{ img.onload=()=>{ processImage(img, 'canvas'); }; img.src=ev.target.result; };
+        reader.readAsDataURL(file); e.target.value='';
+    }
+
+    init();
+</script>
+</body>
+</html>
